@@ -40,15 +40,22 @@ func isCustomerVisibleUpstreamHeader(name string) bool {
 }
 
 var (
-	chatCompletionFields = []string{"id", "object", "created", "model", "choices", "usage", "system_fingerprint", "service_tier", "error"}
-	chatUsageFields      = []string{"prompt_tokens", "completion_tokens", "total_tokens", "prompt_tokens_details", "completion_tokens_details"}
-	chatErrorFields      = []string{"message", "type", "param", "code"}
+	// The top level keeps every field except these and any vendor extension
+	// with the x_ prefix (Groq's x_groq): providers add legitimate fields
+	// there (citations, search_results, obfuscation) that an allowlist would
+	// drop without anyone noticing. provider names the seller (OpenRouter
+	// style) and p is InferHub's padding.
+	providerCompletionFields = []string{"provider", "p"}
+	// usage stays an allowlist: every cost leak was there (cost,
+	// buyer_cost_micro, credit), and a new one must not slip through.
+	chatUsageFields = []string{"prompt_tokens", "completion_tokens", "total_tokens", "prompt_tokens_details", "completion_tokens_details"}
+	chatErrorFields = []string{"message", "type", "param", "code"}
 )
 
 // CustomerChatCompletion rewrites a chat or text completion, or one chunk of a
-// streamed one, into what the customer may see: OpenAI's fields only, the
-// model they asked for, usage without the provider's price, and choices
-// without the leftovers that break clients such as JanitorAI. Billing reads
+// streamed one, into what the customer may see: no fields that name the
+// provider, the model they asked for, usage without the provider's price, and
+// choices without the leftovers that break clients such as JanitorAI. Billing reads
 // the provider's original; only the copy sent to the customer is rewritten.
 // Other formats and endpoints, and text that is not a JSON object, are
 // returned unchanged.
@@ -64,7 +71,7 @@ func CustomerChatCompletion(info *relaycommon.RelayInfo, data string) string {
 	var drop []string
 	set := map[string]any{}
 	for key := range root.Map() {
-		if !slices.Contains(chatCompletionFields, key) {
+		if slices.Contains(providerCompletionFields, key) || strings.HasPrefix(strings.ToLower(key), "x_") {
 			drop = append(drop, ojson.Escape(key))
 		}
 	}
