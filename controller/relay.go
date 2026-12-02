@@ -104,6 +104,11 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		if newAPIError != nil {
 			service.RecordRequestPolicyTermination(c, newAPIError)
 			logger.LogError(c, common.LogText("relay error: %s", common.LocalLogPreview(newAPIError.Error())))
+			// InterAPI: tell the customer in our words (service/upstream_message.go);
+			// the logs above keep the upstream's text.
+			if userMessage, ok := service.UpstreamUserMessage(newAPIError); ok {
+				newAPIError.SetMessage(userMessage)
+			}
 			newAPIError.SetMessage(common.MessageWithRequestId(newAPIError.Error(), requestId))
 			upstreamURLs := common.UpstreamAddresses(c)
 			if relayFormat != types.RelayFormatOpenAIRealtime && c.Writer.Written() &&

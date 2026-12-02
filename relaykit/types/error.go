@@ -190,6 +190,11 @@ func (e *NewAPIError) ToOpenAIError(upstreamURLs ...string) OpenAIError {
 	case ErrorTypeOpenAIError:
 		if openAIError, ok := e.RelayError.(OpenAIError); ok {
 			result = openAIError
+			// Err is what SetMessage rewrites (customer wording, request id);
+			// the upstream's own text stays in RelayError.
+			if e.Err != nil {
+				result.Message = e.Err.Error()
+			}
 		}
 	case ErrorTypeClaudeError:
 		if claudeError, ok := e.RelayError.(ClaudeError); ok {
@@ -231,6 +236,9 @@ func (e *NewAPIError) ToClaudeError(upstreamURLs ...string) ClaudeError {
 	case ErrorTypeClaudeError:
 		if claudeError, ok := e.RelayError.(ClaudeError); ok {
 			result = claudeError
+			if e.Err != nil {
+				result.Message = e.Err.Error()
+			}
 		}
 	default:
 		result = ClaudeError{
