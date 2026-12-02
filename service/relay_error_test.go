@@ -165,6 +165,15 @@ func TestUpstreamAddressesMaskOnlyConfiguredAddresses(t *testing.T) {
 			want:        "top up at ***.vip, email support@***.***.ai, status at ***.***.dev (code: reply.blocked)",
 		},
 		{
+			// name is a top-level domain, but these are parameter paths.
+			name:        "parameter paths stay readable",
+			channelType: constant.ChannelTypeOpenAI,
+			baseURL:     "https://api.reseller.example",
+			origin:      "https://api.reseller.example",
+			message:     "Invalid 'tools[0].function.name', tool_choice.function.name and tools.0.custom.name; docs at docs.reseller.vip",
+			want:        "Invalid 'tools[0].function.name', tool_choice.function.name and tools.0.custom.name; docs at ***.***.vip",
+		},
+		{
 			name:        "configured base URL is masked",
 			channelType: constant.ChannelTypeOpenAI,
 			baseURL:     "https://relay.private.example",

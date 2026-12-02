@@ -177,6 +177,12 @@ func TestMaskEveryHostMasksEveryDomain(t *testing.T) {
 			want:         `see ***.example or email support@***.***.example`,
 		},
 		{
+			name:         "parameter paths are not domains",
+			upstreamURLs: nil,
+			input:        `Invalid 'tools[0].function.example', tools.0.custom.example is required (see reseller.example)`,
+			want:         `Invalid 'tools[0].function.example', tools.0.custom.example is required (see ***.example)`,
+		},
+		{
 			name:         "every URL host is masked, whatever the domain check says",
 			upstreamURLs: nil,
 			input:        `Post "https://api.provider.test/v1/chat/completions": dial tcp 10.0.0.1:443: i/o timeout`,

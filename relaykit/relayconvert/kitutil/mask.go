@@ -25,6 +25,9 @@ var (
 	maskApiKeyPattern = regexp.MustCompile(`(['"]?)api_key:([^\s'"]+)(['"]?)`)
 	// maskDomainPattern finds bare domains for MaskEveryHost.
 	maskDomainPattern = regexp.MustCompile(`\b(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}\b`)
+	// maskPathIndexPattern finds an all-digit label, the array index of a
+	// parameter path such as tools.0.custom.name.
+	maskPathIndexPattern = regexp.MustCompile(`(?:^|\.)[0-9]+\.`)
 )
 
 // MaskEveryHost, when set, masks every URL host and every bare domain it
@@ -208,12 +211,22 @@ func MaskSensitiveInfo(str string, upstreamURLs ...string) string {
 	})
 	str = maskIPPattern.ReplaceAllString(str, "***.***.***.***")
 	if MaskEveryHost != nil {
-		str = maskDomainPattern.ReplaceAllStringFunc(str, func(domain string) string {
-			if !MaskEveryHost(domain) {
-				return domain
+		// A parameter path is not a domain even when its last label is a
+		// top-level domain, as name is: tools[0].function.name continues after
+		// a dot, and tools.0.custom.name has an array index.
+		var masked strings.Builder
+		last := 0
+		for _, span := range maskDomainPattern.FindAllStringIndex(str, -1) {
+			domain := str[span[0]:span[1]]
+			if (span[0] > 0 && str[span[0]-1] == '.') || maskPathIndexPattern.MatchString(domain) || !MaskEveryHost(domain) {
+				continue
 			}
-			return maskHostForPlainDomain(domain)
-		})
+			masked.WriteString(str[last:span[0]])
+			masked.WriteString(maskHostForPlainDomain(domain))
+			last = span[1]
+		}
+		masked.WriteString(str[last:])
+		str = masked.String()
 	}
 	if len(upstreamHosts) == 0 {
 		return str
