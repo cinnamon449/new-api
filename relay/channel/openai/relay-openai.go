@@ -27,7 +27,8 @@ func sendStreamData(c *gin.Context, info *relaycommon.RelayInfo, data string, fo
 	}
 
 	if !forceFormat && !thinkToContent {
-		return helper.StringData(c, data)
+		// InterAPI: hide the provider (service/customer_response.go).
+		return helper.StringData(c, service.CustomerChatCompletion(info, data))
 	}
 
 	var lastStreamResponse dto.ChatCompletionsStreamResponse
@@ -367,6 +368,8 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 		responseBody = geminiRespStr
 	}
 
+	// InterAPI: hide the provider (service/customer_response.go).
+	responseBody = []byte(service.CustomerChatCompletion(info, string(responseBody)))
 	service.IOCopyBytesGracefully(c, resp, responseBody)
 
 	return &simpleResponse.Usage, nil

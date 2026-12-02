@@ -38,7 +38,9 @@ func ShouldCopyUpstreamHeader(c *gin.Context, k string, v []string) bool {
 		}
 		return false
 	}
-	return true
+	// InterAPI: only an allowlist of provider headers reaches the customer
+	// (customer_response.go).
+	return isCustomerVisibleUpstreamHeader(k)
 }
 
 func IOCopyBytesGracefully(c *gin.Context, src *http.Response, data []byte) {

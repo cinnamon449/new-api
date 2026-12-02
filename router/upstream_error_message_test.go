@@ -7,10 +7,12 @@ import (
 	"testing"
 	"unicode"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
@@ -164,4 +166,26 @@ func TestUpstreamUserMessage(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+// With the auto group and cross-group retry, a retry that finds no channel left
+// used to answer 500 "No available channel for model ... under group auto
+// (retry)" and hide what the provider said.
+func TestRetriesThatRunOutOfChannelsKeepTheProvidersError(t *testing.T) {
+	previousRetryTimes := common.RetryTimes
+	common.RetryTimes = 1
+	t.Cleanup(func() { common.RetryTimes = previousRetryTimes })
+	previousUsableGroups := setting.UserUsableGroups2JSONString()
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default group","auto":"Auto"}`))
+	t.Cleanup(func() { require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(previousUsableGroups)) })
+	harness := newRelayHarness(t)
+	require.NoError(t, model.DB.Model(&model.Token{}).Where("id = ?", harness.tokenID).Updates(map[string]any{"group": "auto", "cross_group_retry": true}).Error)
+	harness.install(t, harness.newChannel(constant.ChannelTypeOpenAI, "upstream-key"))
+	harness.upstream.respond = respondWith(http.StatusBadGateway, "application/json", `{"error":{"message":"Invalid tool schema: 'nope' is not valid","type":"invalid_request_error","code":"3260"}}`)
+
+	outcome := harness.post(t, "/v1/chat/completions", relayTestBody)
+
+	require.Equal(t, http.StatusBadGateway, outcome.status, outcome.body)
+	assert.True(t, strings.HasPrefix(gjson.Get(outcome.body, "error.message").String(), "Invalid tool schema: 'nope' is not valid (request id:"), outcome.body)
+	assert.Equal(t, "3260", gjson.Get(outcome.body, "error.code").String())
 }

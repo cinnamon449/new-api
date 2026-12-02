@@ -214,6 +214,12 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		if channelErr != nil {
 			logger.LogError(c, channelErr.Error())
 			newAPIError = channelErr
+			// InterAPI: when a retry finds no channel left, the customer gets
+			// the provider's error instead of "No available channel"
+			// (adapted from UnoRouter's fork, AGPL-3.0).
+			if relayInfo.LastError != nil {
+				newAPIError = relayInfo.LastError
+			}
 			break
 		}
 		service.AppendUsedChannel(c, channel.Id)

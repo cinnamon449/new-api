@@ -8,6 +8,7 @@ import (
 )
 
 func ConvertResponse(c *gin.Context, info *relaycommon.RelayInfo, target types.RelayFormat, response any) (*relayconvert.ResponseResult, error) {
+	presentRequestedModel(info, response) // InterAPI: customer_response.go
 	result, err := relayconvert.ConvertResponse(c, info, target, response)
 	if result != nil {
 		info.RecordConversionDiagnostics(c, result.Diagnostics)
@@ -16,6 +17,7 @@ func ConvertResponse(c *gin.Context, info *relaycommon.RelayInfo, target types.R
 }
 
 func ConvertStreamResponse(c *gin.Context, info *relaycommon.RelayInfo, target types.RelayFormat, response any) (*relayconvert.ResponseResult, error) {
+	presentRequestedModel(info, response) // InterAPI: customer_response.go
 	result, err := relayconvert.ConvertStreamResponse(c, info, target, response)
 	if result != nil {
 		info.RecordConversionDiagnostics(c, result.Diagnostics)
