@@ -23,7 +23,17 @@ var (
 	maskBracketedIPv6Pattern = regexp.MustCompile(`\[([0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*)(%[^\]\s]*)?\]`)
 	// maskApiKeyPattern matches patterns like 'api_key:xxx' or "api_key:xxx" to mask the API key value
 	maskApiKeyPattern = regexp.MustCompile(`(['"]?)api_key:([^\s'"]+)(['"]?)`)
+	// maskDomainPattern finds bare domains for MaskEveryHost.
+	maskDomainPattern = regexp.MustCompile(`\b(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}\b`)
 )
+
+// MaskEveryHost, when set, masks every URL host and every bare domain it
+// reports as a real domain, not only the request's upstream hosts: a reseller
+// must not show which provider answered, and an upstream's errors name its own
+// site, docs and support addresses. The host supplies the check so relaykit
+// needs no public suffix list, and dotted codes such as reply.blocked stay
+// readable.
+var MaskEveryHost func(domain string) bool
 
 // maskHostTail returns the tail parts of a domain/host that should be preserved.
 // It keeps 2 parts for likely country-code TLDs (e.g., co.uk, com.cn), otherwise keeps only the TLD.
@@ -133,7 +143,7 @@ func MaskSensitiveInfo(str string, upstreamURLs ...string) string {
 			return match
 		}
 		host := strings.TrimSuffix(u.Hostname(), ".")
-		if !slices.ContainsFunc(upstreamHosts, func(upstreamHost string) bool { return strings.EqualFold(upstreamHost, host) }) {
+		if MaskEveryHost == nil && !slices.ContainsFunc(upstreamHosts, func(upstreamHost string) bool { return strings.EqualFold(upstreamHost, host) }) {
 			if u.RawQuery == "" && u.User == nil {
 				return match
 			}
@@ -197,6 +207,14 @@ func MaskSensitiveInfo(str string, upstreamURLs ...string) string {
 		return "[***]"
 	})
 	str = maskIPPattern.ReplaceAllString(str, "***.***.***.***")
+	if MaskEveryHost != nil {
+		str = maskDomainPattern.ReplaceAllStringFunc(str, func(domain string) string {
+			if !MaskEveryHost(domain) {
+				return domain
+			}
+			return maskHostForPlainDomain(domain)
+		})
+	}
 	if len(upstreamHosts) == 0 {
 		return str
 	}

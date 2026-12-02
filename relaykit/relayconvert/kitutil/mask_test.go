@@ -1,6 +1,7 @@
 package kitutil
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -144,6 +145,54 @@ func TestMaskSensitiveInfoMasksOnlyTheUpstreamAddress(t *testing.T) {
 			upstreamURLs: []string{"https://api.upstream.example.com"},
 			input:        `Unknown event response.output_text.delta from model gpt-4.1, contact support@example.org`,
 			want:         `Unknown event response.output_text.delta from model gpt-4.1, contact support@example.org`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, MaskSensitiveInfo(tt.input, tt.upstreamURLs...))
+		})
+	}
+}
+
+func TestMaskEveryHostMasksEveryDomain(t *testing.T) {
+	MaskEveryHost = func(domain string) bool { return strings.HasSuffix(domain, ".example") }
+	t.Cleanup(func() { MaskEveryHost = nil })
+
+	tests := []struct {
+		name         string
+		upstreamURLs []string
+		input        string
+		want         string
+	}{
+		{
+			name:         "provider site links off the upstream host",
+			upstreamURLs: []string{"https://api.reseller.example"},
+			input:        `余额不足，请前往 https://reseller.example/console/topup?ref=abc 充值, docs at https://docs.reseller.example/errors.`,
+			want:         `余额不足，请前往 https://***.example/***/***?ref=*** 充值, docs at https://***.example/***.`,
+		},
+		{
+			name:         "bare domains and email addresses",
+			upstreamURLs: []string{"https://api.reseller.example"},
+			input:        `see reseller.example or email support@help.reseller.example`,
+			want:         `see ***.example or email support@***.***.example`,
+		},
+		{
+			name:         "every URL host is masked, whatever the domain check says",
+			upstreamURLs: nil,
+			input:        `Post "https://api.provider.test/v1/chat/completions": dial tcp 10.0.0.1:443: i/o timeout`,
+			want:         `Post "https://***.test/***/***/***": dial tcp ***.***.***.***:443: i/o timeout`,
+		},
+		{
+			name:         "the upstream host is masked even when the domain check rejects it",
+			upstreamURLs: []string{"https://route.private.test"},
+			input:        `dial tcp: lookup route.private.test: no such host`,
+			want:         `dial tcp: lookup ***.***.test: no such host`,
+		},
+		{
+			name:         "dotted codes, model names and event types stay readable",
+			upstreamURLs: []string{"https://api.reseller.example"},
+			input:        `Not allowed (code: reply.blocked): event response.output_text.delta from model gpt-4.1`,
+			want:         `Not allowed (code: reply.blocked): event response.output_text.delta from model gpt-4.1`,
 		},
 	}
 	for _, tt := range tests {

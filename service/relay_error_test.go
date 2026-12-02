@@ -140,19 +140,29 @@ func TestUpstreamAddressesMaskOnlyConfiguredAddresses(t *testing.T) {
 		want        string
 	}{
 		{
-			name:        "preset base URL stays readable",
+			// InterAPI masks every host (common/mask_every_host.go), so preset
+			// and adaptor-built official endpoints are masked as well.
+			name:        "preset base URL is masked",
 			channelType: constant.ChannelTypeAnthropic,
 			baseURL:     "https://api.anthropic.com",
 			origin:      "https://api.anthropic.com",
 			message:     "request to https://api.anthropic.com/v1/messages failed, see https://platform.claude.com/docs/en/build-with-claude/task-budgets",
-			want:        "request to https://api.anthropic.com/v1/messages failed, see https://platform.claude.com/docs/en/build-with-claude/task-budgets",
+			want:        "request to https://***.com/***/*** failed, see https://***.com/***/***/***/***",
 		},
 		{
-			name:        "official endpoint built by the adaptor stays readable",
+			name:        "official endpoint built by the adaptor is masked",
 			channelType: constant.ChannelTypeVertexAi,
 			origin:      "https://us-central1-aiplatform.googleapis.com",
 			message:     "request to https://us-central1-aiplatform.googleapis.com/v1/projects failed",
-			want:        "request to https://us-central1-aiplatform.googleapis.com/v1/projects failed",
+			want:        "request to https://***.com/***/*** failed",
+		},
+		{
+			name:        "provider domains are masked, dotted codes stay readable",
+			channelType: constant.ChannelTypeOpenAI,
+			baseURL:     "https://api.reseller.example",
+			origin:      "https://api.reseller.example",
+			message:     "top up at reseller.vip, email support@help.reseller.ai, status at edge.workers.dev (code: reply.blocked)",
+			want:        "top up at ***.vip, email support@***.***.ai, status at ***.***.dev (code: reply.blocked)",
 		},
 		{
 			name:        "configured base URL is masked",
