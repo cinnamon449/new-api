@@ -4,6 +4,6 @@ var NowPaymentsEnabled = false
 var NowPaymentsApiKey = ""
 var NowPaymentsIpnSecret = ""
 var NowPaymentsSandbox = false
-var NowPaymentsMinTopUp = 1
+var NowPaymentsMinTopUp = 2
 var NowPaymentsFeePaidByUser = false
 var NowPaymentsIsFixedRate = false
