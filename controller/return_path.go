@@ -13,8 +13,11 @@ func paymentReturnPath(suffix string) string {
 	return base + suffix
 }
 
-func passwordResetLink(email string, token string) string {
-	base := common.GetEnvOrDefaultString("PASSWORD_RESET_BASE_URL", system_setting.ServerAddress)
+// passwordResetLink points reset emails at the customer portal
+// (PASSWORD_RESET_BASE_URL), falling back to the server address the caller
+// read under the option lock.
+func passwordResetLink(serverAddress, email, token string) string {
+	base := common.GetEnvOrDefaultString("PASSWORD_RESET_BASE_URL", serverAddress)
 	query := url.Values{}
 	query.Set("email", email)
 	query.Set("token", token)
